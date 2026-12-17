@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: #f3f4f6; color: #1f2937; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { display: flex; gap: 20px; align-items: flex-start; }
+  aside { flex: 0 0 360px; position: sticky; top: 24px; }
+  #abiertas { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 800px); gap: 16px; align-items: start; }
+  #abiertas .card { min-width: 0; margin: 0; }
+  @media (max-width: 860px) {
+    main { flex-direction: column; align-items: stretch; }
+    aside { position: static; flex-basis: auto; }
+  }
+  h1 { font-size: 24px; line-height: 1.2; margin: 0 0 16px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  input, select, textarea { width: 100%; padding: 9px 11px; font: inherit; color: inherit; background: #fff; border: 1px solid #cbd5e1; border-radius: 7px; }
+  textarea { min-height: 160px; resize: vertical; }
+  :focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+  .campo { margin-bottom: 14px; }
+  .explicacion { background: #eff6ff; border-left: 4px solid #2563eb; padding: 10px 14px; border-radius: 6px; margin: 0 0 18px; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f9fafb; border: 1px dashed #cbd5e1; border-radius: 7px; padding: 14px; font: inherit; margin: 0 0 14px; }
+  .acciones { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; padding: 9px 22px; border: 0; border-radius: 7px; color: #fff; cursor: pointer; }
+  .firma-fila { display: flex; gap: 10px; }
+  .firma-fila button { background: #16a34a; }
+  #estado-firma { color: #4b5563; font-size: 14px; }
+  .copiar { background: #2563eb; }
+  .timeframe { margin: -8px 0 18px; }
+  .plantilla { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 2.4; background: #f9fafb; border: 1px dashed #cbd5e1; border-radius: 7px; padding: 14px; margin-bottom: 14px; }
+  .plantilla input, .plantilla select { width: auto; min-width: min(170px, 100%); max-width: 100%; field-sizing: content; padding: 3px 9px; line-height: 1.5; }
+  .plantilla textarea { display: block; min-height: 160px; field-sizing: content; line-height: 1.5; margin: 4px 0; }
+  h2 { font-size: 18px; margin: 0 0 10px; }
+  .vista-titulo { font-weight: 600; margin: 4px 0; }
+  .limpiar { background: #dc2626; }
+  button:disabled { background: #9ca3af !important; cursor: not-allowed; }
+  .estado { color: #4b5563; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <aside>
+  <h1>Tasks</h1>
+  <p id="nojs" class="card"><strong>The task list can't load in this preview.</strong> Save the file to a computer and open it with Microsoft Edge.</p>
+
+  <form class="card" id="form-firma">
+    <label for="firma">Signature</label>
+    <div class="firma-fila">
+      <input type="text" id="firma" autocomplete="off" placeholder="E.g. John Smith">
+      <button type="submit">Save</button>
+    </div>
+    <span id="estado-firma" role="status"></span>
+  </form>
+
+  <div class="card">
+    <label for="selector">Choose a task</label>
+    <select id="selector">
+      <option value="">— Select —</option>
+    </select>
+  </div>
+
+  </aside>
+
+  <div id="abiertas"></div>
+
+  <template id="molde">
+    <section class="card">
+      <h2></h2>
+      <p class="explicacion"></p>
+      <p class="timeframe"><strong>Timeframe:</strong> <span></span></p>
+      <div class="plantilla"></div>
+      <div class="acciones">
+        <button type="button" class="copiar">Copy</button>
+        <button type="button" class="limpiar">Clear</button>
+        <span class="estado" role="status"></span>
+      </div>
+    </section>
+  </template>
+</main>
+
+<script>
+/* ============================================================
+   YOUR TASKS: edit, delete or add blocks here.
+   - nombre:      name shown in the menu
+   - explicacion: what the task is used for
+   - timeframe:   turnaround time (optional)
+   - campos:      fields: id (no spaces), etiqueta (label), tipo
+                  (text, textarea, date, or select with "opciones"),
+                  ayuda (gray hint, optional),
+                  opcional: true if it can be left empty
+   - template:    final text; {{id}} is replaced by the field
+                  and {{firma}} by the saved signature
+   ============================================================ */
+const TASKS = [
+  {
+    nombre: "HAZRES",
+    timeframe: "10 business days",
+    explicacion: "Open task for general research requests i.e free form letters, research property type, research escrow status, additional line needs removed, or research refund into escrow",
+    campos: [
+      { id: "info", etiqueta: "Include all relevant information", tipo: "textarea" }
+    ],
+    template: `*****OPENED HAZRES*****
+{{info}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "HAZGEN",
+    timeframe: "10 business days",
+    explicacion: "Open task to follow up on the receipt of a policy after advising the agent to fax or mail it in.",
+    campos: [
+      { id: "aseguradora", etiqueta: "Insurance company name", tipo: "text" },
+      { id: "poliza", etiqueta: "Policy number", tipo: "text" },
+      { id: "linea", etiqueta: "Line type", tipo: "text" },
+      { id: "agente", etiqueta: "Agent name", tipo: "text" },
+      { id: "telefono", etiqueta: "Agent phone number", tipo: "text" }
+    ],
+    template: `*****OPENED HAZGEN*****
+Insurance company name: {{aseguradora}}
+Policy number: {{poliza}}
+Line type: {{linea}}
+Agent name: {{agente}}
+Agent phone number: {{telefono}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "ASGCXL",
+    timeframe: "10 to 15 business days",
+    explicacion: "Open task to cancel an LPI",
+    campos: [
+      { id: "linea", etiqueta: "Line type", tipo: "text" },
+      { id: "lpipoliza", etiqueta: "LPI Policy number", tipo: "text" },
+      { id: "insco", etiqueta: "Preferred INSCO", tipo: "text" },
+      { id: "prefpoliza", etiqueta: "Preferred policy number", tipo: "text" },
+      { id: "fechas", etiqueta: "LPI Effective dates", tipo: "text" },
+      { id: "batch", etiqueta: "Batch ID # for dec page", tipo: "text" }
+    ],
+    template: `*****OPENED ASGCXL*****
+Line type: {{linea}}
+LPI Policy number: {{lpipoliza}}
+Preferred INSCO: {{insco}}
+Preferred policy number: {{prefpoliza}}
+LPI Effective dates: {{fechas}}
+Batch ID # for dec page: {{batch}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "HAZWND",
+    timeframe: "10 business days",
+    explicacion: "",
+    campos: [
+      { id: "reason", etiqueta: "Reason", tipo: "text" },
+      { id: "windline", etiqueta: "Wind coverage included on line", tipo: "text" },
+      { id: "lapsedates", etiqueta: "Lapse dates", tipo: "text", opcional: true }
+    ],
+    template: `*****OPENED HAZWND*****
+Reason: {{reason}}
+Wind coverage included on line: {{windline}}
+Lapse dates: (If applicable): {{lapsedates}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "FLDUPT",
+    explicacion: "",
+    campos: [
+      { id: "line", etiqueta: "Line type", tipo: "text" },
+      { id: "lpipolicy", etiqueta: "LPI Policy number", tipo: "text" },
+      { id: "lpidates", etiqueta: "LPI Effective dates", tipo: "text" },
+      { id: "company", etiqueta: "Preferred INSCO", tipo: "text" },
+      { id: "companypolicy", etiqueta: "Preferred policy number", tipo: "text" },
+      { id: "companydates", etiqueta: "Preferred policy effective dates", tipo: "text" },
+      { id: "batch", etiqueta: "Batch ID # for dec page", tipo: "text" }
+    ],
+    template: `*****OPENED FLDUPT*****
+Line type: {{line}}
+LPI Policy number: {{lpipolicy}}
+LPI Effective dates: {{lpidates}}
+Preferred INSCO: {{company}}
+Preferred policy number: {{companypolicy}}
+Preferred policy effective dates: {{companydates}}
+Batch ID # for dec page: {{batch}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "ASGDOC",
+    explicacion: "",
+    campos: [
+      { id: "policy", etiqueta: "Policy number", tipo: "text" },
+      { id: "dates", etiqueta: "Effective dates", tipo: "text" },
+      { id: "line", etiqueta: "Line type", tipo: "text" },
+      { id: "delivery", etiqueta: "Delivery method", tipo: "text" }
+    ],
+    template: `*****OPENED ASGDOC*****
+Policy number: {{policy}}
+Effective dates: {{dates}}
+Line type: {{line}}
+Delivery method: {{delivery}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "CSASAU",
+    explicacion: "",
+    campos: [
+      { id: "address", etiqueta: "Mailing address", tipo: "text" }
+    ],
+    template: `*****OPENED CSASAU*****
+Request third party authorization form to be sent to customer
+Mailing address: {{address}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "ESCANA",
+    explicacion: "",
+    campos: [
+      { id: "coupon", etiqueta: "Coupon month", tipo: "text" }
+    ],
+    template: `*****OPENED ESCANA*****
+Escrow analysis regarding hazard monthly payments due to lower/higher premium amount.
+Coupon month: {{coupon}}
+Notes: Please review escrow account for monthly payment
+*****{{firma}}*****`
+  },
+  {
+    nombre: "HAZCKF",
+    explicacion: "",
+    campos: [
+      { id: "check", etiqueta: "Check number", tipo: "text" },
+      { id: "issued", etiqueta: "Issue date", tipo: "text" },
+      { id: "amount", etiqueta: "Check amount", tipo: "text" },
+      { id: "payee", etiqueta: "Payee code", tipo: "text" },
+      { id: "line", etiqueta: "Line type", tipo: "text" },
+      { id: "reason", etiqueta: "Reason for request", tipo: "text" }
+    ],
+    template: `*****OPENED HAZCKF*****
+Check number: {{check}}
+Issue date: {{issued}}
+Check amount: {{amount}}
+Payee code: {{payee}}
+Line type: {{line}}
+Reason for request: {{reason}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "HAZCPY",
+    explicacion: "",
+    campos: [
+      { id: "check", etiqueta: "Check number", tipo: "text" },
+      { id: "issued", etiqueta: "Issue date", tipo: "text" },
+      { id: "amount", etiqueta: "Check amount", tipo: "text" },
+      { id: "payee", etiqueta: "Payee code", tipo: "text" },
+      { id: "line", etiqueta: "Line type", tipo: "text" },
+      { id: "reason", etiqueta: "Reason for request", tipo: "text" }
+    ],
+    template: `*****OPENED HAZCPY*****
+Check number: {{check}}
+Issue date: {{issued}}
+Check amount: {{amount}}
+Payee code: {{payee}}
+Line type: {{line}}
+Reason for request: {{reason}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "HAZSTP",
+    explicacion: "",
+    campos: [
+      { id: "check", etiqueta: "Check number", tipo: "text" },
+      { id: "issued", etiqueta: "Issue date", tipo: "text" },
+      { id: "amount", etiqueta: "Check amount", tipo: "text" },
+      { id: "payee", etiqueta: "Payee code", tipo: "text" },
+      { id: "line", etiqueta: "Line type", tipo: "text" },
+      { id: "reason", etiqueta: "Reason for request", tipo: "text" }
+    ],
+    template: `*****OPENED HAZSTP*****
+Check number: {{check}}
+Issue date: {{issued}}
+Check amount: {{amount}}
+Payee code: {{payee}}
+Line type: {{line}}
+Reason for request: {{reason}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "HAZCHK",
+    explicacion: "",
+    campos: [
+      { id: "check", etiqueta: "Check number", tipo: "text" },
+      { id: "issued", etiqueta: "Issue date", tipo: "text" },
+      { id: "amount", etiqueta: "Check amount", tipo: "text" },
+      { id: "payee", etiqueta: "Payee code", tipo: "text" },
+      { id: "line", etiqueta: "Line type", tipo: "text" },
+      { id: "reason", etiqueta: "Reason for request", tipo: "text" }
+    ],
+    template: `*****OPENED HAZCHK*****
+Check number: {{check}}
+Issue date: {{issued}}
+Check amount: {{amount}}
+Payee code: {{payee}}
+Line type: {{line}}
+Reason for request: {{reason}}
+*****{{firma}}*****`
+  },
+  {
+    nombre: "HAZFLD",
+    timeframe: "7 business days",
+    explicacion: "",
+    campos: [
+      { id: "info", etiqueta: "Include all relevant information", tipo: "textarea" }
+    ],
+    template: `*****OPENED HAZFLD*****
+{{info}}
+*****{{firma}}*****`
+  }
+];
+
+const $ = id => document.getElementById(id);
+$("nojs").remove();   // scripts are running, so hide the warning
+const abiertas = new Set();   // one entry per task on screen
+let contador = 0;
+
+// The signature is saved in this browser
+const CLAVE_FIRMA = "armadorTasks.firma";
+let firma = "";
+try { firma = localStorage.getItem(CLAVE_FIRMA) || ""; } catch {}
+$("firma").value = firma;
+
+$("form-firma").addEventListener("submit", e => {
+  e.preventDefault();
+  firma = $("firma").value.trim();
+  let mensaje = firma ? "Signature saved" : "Signature removed";
+  try { localStorage.setItem(CLAVE_FIRMA, firma); }
+  catch { mensaje = "The browser blocked saving: it will last only until you close the page."; }
+  $("estado-firma").textContent = mensaje;
+  abiertas.forEach(actualizar);
+});
+$("firma").addEventListener("input", () => { $("estado-firma").textContent = "Not saved"; });
+
+TASKS.sort((a, b) => a.nombre.localeCompare(b.nombre));   // menu in alphabetical order
+TASKS.forEach((t, i) => $("selector").add(new Option(t.nombre, i)));
+
+function abrir(task) {
+  const n = ++contador;
+  const card = $("molde").content.firstElementChild.cloneNode(true);
+  const item = { task, card, datos: {} };
+  const buscar = sel => card.querySelector(sel);
+  buscar("h2").textContent = task.nombre;
+  buscar(".explicacion").textContent = task.explicacion;
+  buscar(".explicacion").hidden = !task.explicacion;
+  buscar(".timeframe span").textContent = task.timeframe || "";
+  buscar(".timeframe").hidden = !task.timeframe;
+
+  // Draw the template with a field in place of each {{id}}
+  const partes = task.template.split(/\{\{(\w+)\}\}/);   // text, id, text, id...
+  const esArea = id => task.campos.some(c => c.id === id && c.tipo === "textarea");
+  const plantilla = buscar(".plantilla");
+
+  partes.forEach((parte, k) => {
+    if (k % 2 === 0) {
+      // a text box takes its own line, so drop the surrounding line breaks
+      if (esArea(partes[k - 1])) parte = parte.replace(/^\n/, "");
+      if (esArea(partes[k + 1])) parte = parte.replace(/\n$/, "");
+      plantilla.append(parte);
+      return;
+    }
+    if (parte === "firma") {
+      const span = document.createElement("span");
+      span.className = "firma";
+      plantilla.append(span);
+      return;
+    }
+    const c = task.campos.find(c => c.id === parte);
+    let el;
+    if (c.tipo === "textarea") {
+      el = document.createElement("textarea");
+    } else if (c.tipo === "select") {
+      el = document.createElement("select");
+      el.add(new Option(c.ayuda || "— Select —", ""));
+      c.opciones.forEach(o => el.add(new Option(o, o)));
+    } else {
+      el = document.createElement("input");
+      el.type = c.tipo;
+    }
+    el.autocomplete = "off";
+    // gray hint only for fields without a label next to them
+    if (c.tipo === "textarea" || (c.ayuda && c.tipo !== "select")) el.placeholder = c.ayuda || c.etiqueta;
+    el.setAttribute("aria-label", c.etiqueta);
+    el.dataset.id = c.id;
+    el.value = item.datos[c.id] || "";
+    el.addEventListener("input", () => {
+      item.datos[c.id] = el.value;
+      // keep repeated fields in sync
+      plantilla.querySelectorAll(`[data-id="${c.id}"]`).forEach(o => { if (o !== el) o.value = el.value; });
+      actualizar(item);
+    });
+    plantilla.append(el);
+  });
+
+  buscar(".copiar").addEventListener("click", async () => {
+    const texto = armarTexto(item);
+    let ok = true;
+    try { await navigator.clipboard.writeText(texto); }
+    catch { ok = copiarAlternativo(texto); }
+    buscar(".estado").textContent = ok ? "Copied!" : "Couldn't copy. Please try again.";
+  });
+  buscar(".limpiar").addEventListener("click", () => {
+    abiertas.delete(item);
+    card.remove();
+  });
+
+  abiertas.add(item);
+  actualizar(item);
+  $("abiertas").prepend(card);
+  card.querySelector("input, textarea, select")?.focus();
+}
+
+function armarTexto({ task, datos }) {
+  const texto = task.template.replace(/\{\{(\w+)\}\}/g, (_, id) => {
+    if (id === "firma") return firma || "[Signature]";
+    const campo = task.campos.find(c => c.id === id);
+    let v = (datos[id] || "").trim();
+    if (!v) return campo && campo.opcional ? "" : "[" + (campo ? campo.etiqueta : id) + "]";
+    if (campo && campo.tipo === "date") v = v.split("-").reverse().join("/");
+    return v;
+  });
+  if (task.template.includes("{{firma}}")) return texto;
+  return firma ? texto + "\n\n" + firma : texto;
+}
+
+function actualizar(item) {
+  const { task, card, datos } = item;
+  const faltan = task.campos.filter(c => !c.opcional && !(datos[c.id] || "").trim()).length;
+  const sinFirma = !firma && task.template.includes("{{firma}}");
+  card.querySelectorAll(".firma").forEach(el => el.textContent = firma || "[Signature]");
+  card.querySelector(".copiar").disabled = faltan > 0 || sinFirma;
+  card.querySelector(".estado").textContent = faltan ? (faltan === 1 ? "1 field missing" : `${faltan} fields missing`) : sinFirma ? "Save your signature first" : "Ready to copy";
+}
+
+function copiarAlternativo(texto) {
+  const aux = document.createElement("textarea");
+  aux.value = texto;
+  document.body.append(aux);
+  aux.select();
+  const ok = document.execCommand("copy");
+  aux.remove();
+  return ok;
+}
+
+// Each selection opens a new task
+$("selector").addEventListener("change", () => {
+  const i = $("selector").value;
+  if (i !== "") abrir(TASKS[i]);
+  $("selector").value = "";
+});
+
+// Warn before closing or reloading if something was typed
+window.addEventListener("beforeunload", e => {
+  if ([...abiertas].some(t => Object.values(t.datos).some(v => v.trim()))) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+</script>
+</body>
+</html>
